@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MoveNet Pose Detection</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection"></script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 700px; margin: 20px auto; padding: 0 15px; text-align: center; }
+        canvas { max-width: 100%; border: 1px solid #ddd; border-radius: 6px; margin-top: 15px; }
+        #status { color: #666; }
+        #hand { font-size: 1.5rem; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Pose Detection with MoveNet</h1>
+    <p id="status">Loading model...</p>
+    <input type="file" id="imageUploader" accept="image/*" disabled />
+    <br>
+    <canvas id="canvas" width="400" height="300"></canvas>
+    <div id="hand"></div>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const uploader = document.getElementById('imageUploader');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const handEl = document.getElementById('hand');
+        const MIN_SCORE = 0.3;
+        let detector;
+
+        async function main() {
+            console.log('step 1: waiting for tf.ready()');
+            await tf.ready();
+            console.log('step 2: backend =', tf.getBackend());
+
+            detector = await poseDetection.createDetector(
+                poseDetection.SupportedModels.MoveNet,
+                { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING }
+            );
+            console.log('step 3: model loaded');
+
+            statusEl.textContent = 'Model loaded. Upload a photo of a person.';
+            uploader.disabled = false;
+        }
+
+        uploader.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const img = new Image();
+            img.onload = () => detect(img);
+            img.src = URL.createObjectURL(file);
+        });
+
+        function drawPose(keypoints, scale) {
+            const pairs = poseDetection.util.getAdjacentPairs(poseDetection.SupportedModels.MoveNet);
+            ctx.strokeStyle = '#e67e22';
+            ctx.lineWidth = Math.max(3, 4 * scale);
+            pairs.forEach(([i, j]) => {
+                const a = keypoints[i], b = keypoints[j];
+                if (a.score > MIN_SCORE && b.score > MIN_SCORE) {
+                    ctx.beginPath();
+                    ctx.moveTo(a.x, a.y);
+                    ctx.lineTo(b.x, b.y);
+                    ctx.stroke();
+                }
+            });
+            ctx.fillStyle = '#2ecc71';
+            keypoints.forEach(k => {
+                if (k.score > MIN_SCORE) {
+                    ctx.beginPath();
+                    ctx.arc(k.x, k.y, Math.max(4, 6 * scale), 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            });
+        }
+
+        function checkHandRaised(keypoints) {
+            const get = name => keypoints.find(k => k.name === name);
+            const lw = get('left_wrist'), rw = get('right_wrist');
+            const ls = get('left_shoulder'), rs = get('right_shoulder');
+
+            const leftUp = lw && ls && lw.score > MIN_SCORE && ls.score > MIN_SCORE && lw.y < ls.y;
+            const rightUp = rw && rs && rw.score > MIN_SCORE && rs.score > MIN_SCORE && rw.y < rs.y;
+
+            if (leftUp && rightUp) return 'Both hands raised!';
+            if (leftUp) return 'Left hand raised!';
+            if (rightUp) return 'Right hand raised!';
+            return 'No hand raised';
+        }
+
+        async function detect(img) {
+            statusEl.textContent = 'Detecting...';
+            const poses = await detector.estimatePoses(img);
+
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            ctx.drawImage(img, 0, 0);
+
+            if (poses.length > 0) {
+                const keypoints = poses[0].keypoints;
+                drawPose(keypoints, canvas.width / 400);
+                handEl.textContent = checkHandRaised(keypoints);
+                statusEl.textContent = 'Done. Upload another photo to try again.';
+            } else {
+                handEl.textContent = 'No person detected';
+                statusEl.textContent = 'No person found in this image.';
+            }
+        }
+
+        main().catch(err => {
+            console.error(err);
+            statusEl.textContent = 'Error: ' + err.message;
+        });
+    </script>
+</body>
+</html>
