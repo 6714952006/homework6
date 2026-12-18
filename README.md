@@ -13,6 +13,7 @@ https://github.com/tensorflow/tfjs-models/tree/master/pose-detection
 และมีฟีเจอร์เพิ่มเติมคือตรวจว่าผู้ใช้ยกมือซ้าย มือขวา หรือทั้งสองข้างหรือไม่
 (เทียบตำแหน่งข้อมือกับไหล่)
 
+
 ขั้นตอน: โหลดโมเดล -> เปิดกล้อง -> estimatePoses() ทุกเฟรม -> วาดโครงกระดูก -> เช็กการยกมือ
 
 ## วิธีติดตั้งและรัน
@@ -22,7 +23,9 @@ https://github.com/tensorflow/tfjs-models/tree/master/pose-detection
 4. เปิดเบราว์เซอร์ไปที่ http://localhost:8001/ แล้วกด Start Camera และอนุญาตการใช้กล้อง
 
 ## ภาพผลการทำงาน
-![demo](screenshot.png)
+
+<img width="1919" height="1079" alt="Screenshot 2026-12-18 124500" src="https://github.com/user-attachments/assets/d8c0247c-2d8d-437f-b3c6-599bd320b33b" />
+
 
 ## ข้อจำกัด
 โมเดลรุ่น Lightning เน้นความเร็ว ตรวจจับได้ครั้งละ 1 คน และความแม่นยำลดลงเมื่อแสงน้อย
